@@ -33,10 +33,12 @@ class Head(nn.Module):
         return attention @ v
 
 class MultiHeadAttention(nn.Module):
-    def __init__(self, n_heads, n_embd, head_size, dropout):
+    def __init__(self, n_heads, n_embd, dropout):
         super().__init__()
-        self.heads = nn.ModuleList([Head(n_embd, head_size, dropout) for _ in range(n_heads)])
-        self.proj = nn.Linear(n_heads * head_size, n_embd)
+        
+        self.head_size = n_embd // n_heads
+        self.heads = nn.ModuleList([Head(n_embd, self.head_size, dropout) for _ in range(n_heads)])
+        self.proj = nn.Linear(n_heads * self.head_size, n_embd)
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, x):
@@ -46,7 +48,7 @@ class MultiHeadAttention(nn.Module):
 
 
 class Block(nn.Module):
-    def __init__(self, n_embd, n_heads, head_size, dropout):
+    def __init__(self, n_embd, n_heads, dropout):
         super().__init__()
 
         self.ln1 = nn.LayerNorm(n_embd)
@@ -59,7 +61,7 @@ class Block(nn.Module):
             nn.Dropout(dropout)
         )
 
-        self.attention = MultiHeadAttention(n_heads, n_embd, head_size, dropout)
+        self.attention = MultiHeadAttention(n_heads, n_embd, dropout)
 
     def forward(self, x):
         x = x + self.attention(self.ln1(x))
@@ -67,18 +69,25 @@ class Block(nn.Module):
         return x 
 
 class GPTLanguageModel(nn.Module):
-    def __init__(self, vocab_size, block_size, n_embd=384, n_heads=6, n_layers=6, head_size=64, dropout=0.1):
+    def __init__(self, vocab_size, block_size, n_embd, n_heads, n_layers, dropout):
+        """
+        vocab_size: ammount of unique tokens in the vocabulary
+        block_size: maximum length of the input sequence
+        n_embd: size of the embedding vector
+        n_heads: number of attention heads
+        n_layers: number of transformer blocks
+        dropout: dropout rate for regularization
+        """
         super().__init__()
 
         self.token_embedding = nn.Embedding(vocab_size, n_embd)
         self.position_embedding = nn.Embedding(block_size, n_embd)
-        self.block_args = (n_embd, n_heads, head_size, dropout)
+        self.block_args = (n_embd, n_heads, dropout)
         self.GPTBlocks = nn.Sequential(*[Block(*self.block_args) for _ in range(n_layers)])
         self.deembedding = nn.Linear(n_embd, vocab_size)
         self.ln = nn.LayerNorm(n_embd)
 
         self.deembedding.weight = self.token_embedding.weight
-
 
     def forward(self, x, y=None):
         loss = None

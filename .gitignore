@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 .DS_Store
 models/
+datasets/finewebedu/finewebedu_first_1gb.txt
